@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF to JPG Converter</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Crect width='32' height='32' rx='8' fill='%2301696f' opacity='0.2'/%3E%3Crect x='7' y='5' width='13' height='17' rx='2' stroke='%2301696f' stroke-width='2'/%3E%3Cpath d='M13 5v4h7' stroke='%2301696f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='13' y='18' width='12' height='10' rx='2' fill='%2301696f' opacity='0.3' stroke='%2301696f' stroke-width='1.5'/%3E%3Cpath d='M17 22h4M17 24.5h2.5' stroke='%2301696f' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Crect width='32' height='32' rx='8' fill='%2301696f' opacity='0.2'/%3E%3Crect x='7' y='5' width='13' height='17' rx='2' stroke='%2301696f' stroke-width='2'/%3E%3Cpath d='M13 5v4h7' stroke='%2301696f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='13' y='18' width='12' height='10' rx='2' fill='%2301696f' opacity='0.3' stroke='%2301696f' stroke-width='1.5'/%3E%3Cpath d='M17 22h4M17 24.5h2.5' stroke='%2301696f' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet">
+<style>
+/* Art direction: PDF utility tool → clean, functional, modern
+   Palette: warm neutral, teal accent
+   Typography: Satoshi body (clean sans) — single font, weight contrast
+   Density: balanced */
+
+:root, [data-theme="light"] {
+  --color-bg: #f7f6f2;
+  --color-surface: #f9f8f5;
+  --color-surface-2: #fbfbf9;
+  --color-surface-offset: #f0ede8;
+  --color-surface-dynamic: #e6e4df;
+  --color-divider: #dcd9d5;
+  --color-border: #d4d1ca;
+  --color-text: #28251d;
+  --color-text-muted: #7a7974;
+  --color-text-faint: #bab9b4;
+  --color-primary: #01696f;
+  --color-primary-hover: #0c4e54;
+  --color-primary-active: #0f3638;
+  --color-primary-highlight: #cedcd8;
+  --color-success: #437a22;
+  --color-success-highlight: #d4dfcc;
+  --color-error: #a12c7b;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px oklch(0.2 0.01 80 / 0.06);
+  --shadow-md: 0 4px 12px oklch(0.2 0.01 80 / 0.08);
+  --shadow-lg: 0 12px 32px oklch(0.2 0.01 80 / 0.12);
+  --text-xs: clamp(0.75rem, 0.7rem + 0.25vw, 0.875rem);
+  --text-sm: clamp(0.875rem, 0.8rem + 0.35vw, 1rem);
+  --text-base: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+  --text-lg: clamp(1.125rem, 1rem + 0.75vw, 1.5rem);
+  --text-xl: clamp(1.5rem, 1.2rem + 1.25vw, 2.25rem);
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+  --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem; --space-10: 2.5rem;
+  --space-12: 3rem; --space-16: 4rem;
+  --transition: 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  --font-body: 'Satoshi', 'Inter', sans-serif;
+}
+
+[data-theme="dark"] {
+  --color-bg: #171614;
+  --color-surface: #1c1b19;
+  --color-surface-2: #201f1d;
+  --color-surface-offset: #1d1c1a;
+  --color-surface-dynamic: #2d2c2a;
+  --color-divider: #262523;
+  --color-border: #393836;
+  --color-text: #cdccca;
+  --color-text-muted: #797876;
+  --color-text-faint: #5a5957;
+  --color-primary: #4f98a3;
+  --color-primary-hover: #227f8b;
+  --color-primary-active: #1a626b;
+  --color-primary-highlight: #313b3b;
+  --color-success: #6daa45;
+  --color-success-highlight: #3a4435;
+  --color-error: #d163a7;
+  --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.2);
+  --shadow-md: 0 4px 12px oklch(0 0 0 / 0.3);
+  --shadow-lg: 0 12px 32px oklch(0 0 0 / 0.4);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --color-bg: #171614; --color-surface: #1c1b19; --color-surface-2: #201f1d;
+    --color-surface-offset: #1d1c1a; --color-surface-dynamic: #2d2c2a;
+    --color-divider: #262523; --color-border: #393836;
+    --color-text: #cdccca; --color-text-muted: #797876; --color-text-faint: #5a5957;
+    --color-primary: #4f98a3; --color-primary-hover: #227f8b; --color-primary-active: #1a626b;
+    --color-primary-highlight: #313b3b; --color-success: #6daa45;
+    --color-success-highlight: #3a4435; --color-error: #d163a7;
+    --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.2);
+    --shadow-md: 0 4px 12px oklch(0 0 0 / 0.3);
+    --shadow-lg: 0 12px 32px oklch(0 0 0 / 0.4);
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-font-smoothing: antialiased; scroll-behavior: smooth; }
+body {
+  min-height: 100dvh;
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  color: var(--color-text);
+  background: var(--color-bg);
+  line-height: 1.6;
+}
+button { cursor: pointer; background: none; border: none; font: inherit; color: inherit; }
+img { display: block; max-width: 100%; height: auto; }
+a, button { transition: color var(--transition), background var(--transition), border-color var(--transition), box-shadow var(--transition), opacity var(--transition); }
+:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; border-radius: var(--radius-sm); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Layout */
+.app { display: flex; flex-direction: column; min-height: 100dvh; }
+
+header {
+  position: sticky; top: 0; z-index: 100;
+  background: var(--color-surface);
+  border-bottom: 1px solid oklch(from var(--color-text) l c h / 0.1);
+  backdrop-filter: blur(12px);
+  padding: var(--space-4) var(--space-6);
+  display: flex; align-items: center; justify-content: space-between;
+}
+
+.logo {
+  display: flex; align-items: center; gap: var(--space-3);
+  font-size: var(--text-lg); font-weight: 700; color: var(--color-text);
+  text-decoration: none;
+}
+
+.logo svg { color: var(--color-primary); flex-shrink: 0; }
+
+.header-actions { display: flex; align-items: center; gap: var(--space-3); }
+
+.btn-theme {
+  width: 40px; height: 40px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  border: 1px solid oklch(from var(--color-text) l c h / 0.1);
+}
+.btn-theme:hover { color: var(--color-text); background: var(--color-surface-offset); }
+
+main {
+  flex: 1;
+  max-width: 960px;
+  margin-inline: auto;
+  width: 100%;
+  padding: var(--space-10) var(--space-6);
+}
+
+/* Upload Zone */
+.upload-zone {
+  border: 2px dashed var(--color-border);
+  border-radius: var(--radius-xl);
+  padding: clamp(var(--space-10), 6vw, var(--space-16));
+  text-align: center;
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition);
+  position: relative;
+}
+.upload-zone:hover, .upload-zone.drag-over {
+  border-color: var(--color-primary);
+  background: color-mix(in oklch, var(--color-primary) 4%, var(--color-surface));
+}
+.upload-zone input[type="file"] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+}
+
+.upload-icon {
+  width: 56px; height: 56px;
+  margin: 0 auto var(--space-4);
+  display: flex; align-items: center; justify-content: center;
+  background: var(--color-primary-highlight);
+  border-radius: var(--radius-lg);
+  color: var(--color-primary);
+}
+
+.upload-zone h2 { font-size: var(--text-lg); font-weight: 700; margin-bottom: var(--space-2); }
+.upload-zone p { color: var(--color-text-muted); font-size: var(--text-sm); margin-bottom: var(--space-6); }
+
+/* Settings bar */
+.settings-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid oklch(from var(--color-text) l c h / 0.08);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+  margin-top: var(--space-6);
+}
+
+.setting-group {
+  display: flex; align-items: center; gap: var(--space-3);
+  flex: 1; min-width: 180px;
+}
+
+.setting-group label { font-size: var(--text-sm); color: var(--color-text-muted); white-space: nowrap; }
+
+.setting-group select, .setting-group input[type="range"] {
+  flex: 1;
+  appearance: none;
+  background: var(--color-surface-offset);
+  border: 1px solid oklch(from var(--color-text) l c h / 0.1);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text);
+  cursor: pointer;
+  min-width: 0;
+}
+
+.setting-group select:hover { border-color: var(--color-primary); }
+
+input[type="range"] {
+  padding: 0 !important;
+  height: 6px;
+  accent-color: var(--color-primary);
+  background: var(--color-surface-dynamic) !important;
+  border: none !important;
+}
+
+.range-val { font-size: var(--text-sm); font-weight: 600; color: var(--color-primary); min-width: 2.5ch; text-align: right; }
+
+.divider-v { width: 1px; height: 24px; background: var(--color-divider); flex-shrink: 0; }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm); font-weight: 600;
+  white-space: nowrap;
+}
+.btn-primary {
+  background: var(--color-primary); color: white;
+}
+.btn-primary:hover { background: var(--color-primary-hover); }
+.btn-primary:active { background: var(--color-primary-active); }
+.btn-primary:disabled { opacity: 0.4; pointer-events: none; }
+
+.btn-secondary {
+  background: var(--color-surface-offset);
+  border: 1px solid oklch(from var(--color-text) l c h / 0.1);
+  color: var(--color-text);
+}
+.btn-secondary:hover { background: var(--color-surface-dynamic); }
+
+.btn-ghost { color: var(--color-text-muted); }
+.btn-ghost:hover { color: var(--color-text); background: var(--color-surface-offset); border-radius: var(--radius-md); }
+
+/* Progress */
+.progress-wrap {
+  margin-top: var(--space-6);
+  display: none;
+}
+.progress-wrap.visible { display: block; }
+.progress-label {
+  font-size: var(--text-sm); color: var(--color-text-muted);
+  margin-bottom: var(--space-2);
+  display: flex; justify-content: space-between;
+}
+.progress-bar-bg {
+  height: 6px; background: var(--color-surface-dynamic);
+  border-radius: var(--radius-full); overflow: hidden;
+}
+.progress-bar-fill {
+  height: 100%; background: var(--color-primary);
+  border-radius: var(--radius-full);
+  transition: width 0.3s ease;
+  width: 0%;
+}
+
+/* Actions row */
+.actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-divider);
+  display: none;
+}
+.actions-row.visible { display: flex; }
+.actions-row .file-info { flex: 1; font-size: var(--text-sm); color: var(--color-text-muted); }
+.actions-row .file-info strong { color: var(--color-text); }
+
+/* Results grid */
+.results-section {
+  margin-top: var(--space-8);
+  display: none;
+}
+.results-section.visible { display: block; }
+
+.results-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: var(--space-5);
+  flex-wrap: wrap; gap: var(--space-3);
+}
+.results-header h3 { font-size: var(--text-lg); font-weight: 700; }
+.results-header p { font-size: var(--text-sm); color: var(--color-text-muted); }
+
+.results-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: var(--space-4);
+}
+
+.page-card {
+  background: var(--color-surface);
+  border: 1px solid oklch(from var(--color-text) l c h / 0.08);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow var(--transition), transform var(--transition);
+  animation: fadeUp 0.3s ease both;
+}
+.page-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.page-card-img {
+  aspect-ratio: 3/4;
+  background: var(--color-surface-offset);
+  overflow: hidden;
+  position: relative;
+}
+.page-card-img img {
+  width: 100%; height: 100%; object-fit: cover;
+  display: block;
+}
+.page-card-img .skeleton {
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, var(--color-surface-offset) 25%, var(--color-surface-dynamic) 50%, var(--color-surface-offset) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.page-card-footer {
+  padding: var(--space-3) var(--space-4);
+  display: flex; align-items: center; justify-content: space-between;
+  border-top: 1px solid oklch(from var(--color-text) l c h / 0.06);
+}
+.page-num { font-size: var(--text-xs); color: var(--color-text-muted); font-weight: 500; }
+.btn-dl {
+  font-size: var(--text-xs); color: var(--color-primary); font-weight: 600;
+  display: flex; align-items: center; gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+}
+.btn-dl:hover { background: var(--color-primary-highlight); }
+
+/* Empty / error states */
+.state-msg {
+  text-align: center;
+  padding: var(--space-12) var(--space-6);
+  color: var(--color-text-muted);
+}
+.state-msg svg { margin: 0 auto var(--space-4); color: var(--color-text-faint); }
+.state-msg h3 { color: var(--color-text); margin-bottom: var(--space-2); font-size: var(--text-lg); }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: var(--space-6); right: var(--space-6);
+  background: var(--color-surface); color: var(--color-text);
+  border: 1px solid oklch(from var(--color-text) l c h / 0.1);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3) var(--space-5);
+  font-size: var(--text-sm); font-weight: 500;
+  box-shadow: var(--shadow-lg);
+  display: flex; align-items: center; gap: var(--space-3);
+  z-index: 999;
+  transform: translateY(100px); opacity: 0;
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+  max-width: 320px;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast-icon { flex-shrink: 0; }
+
+/* Responsive */
+@media (max-width: 600px) {
+  main { padding: var(--space-6) var(--space-4); }
+  header { padding: var(--space-3) var(--space-4); }
+  .logo span { display: none; }
+  .settings-bar { gap: var(--space-3); }
+  .results-grid { grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr)); }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <a href="#" class="logo">
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-label="PDF2JPG logo">
+        <rect width="32" height="32" rx="8" fill="currentColor" opacity="0.1"/>
+        <rect x="7" y="5" width="13" height="17" rx="2" stroke="currentColor" stroke-width="1.8" fill="none"/>
+        <path d="M13 5v4h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="13" y="18" width="12" height="10" rx="2" fill="currentColor" opacity="0.15" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M17 22h4M17 24.5h2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <span>PDF to JPG</span>
+    </a>
+    <div class="header-actions">
+      <button class="btn-theme" data-theme-toggle aria-label="Toggle theme">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Upload -->
+    <div class="upload-zone" id="dropZone">
+      <input type="file" accept=".pdf" id="fileInput" aria-label="Choose PDF file">
+      <div class="upload-icon">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </div>
+      <h2>Drop your PDF here</h2>
+      <p>or click to browse — up to 100 pages, any size</p>
+      <button class="btn btn-primary" type="button" onclick="document.getElementById('fileInput').click(); event.stopPropagation();">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+        Choose PDF
+      </button>
+    </div>
+
+    <!-- Settings -->
+    <div class="settings-bar">
+      <div class="setting-group">
+        <label for="qualitySel">Format</label>
+        <select id="qualitySel">
+          <option value="image/jpeg">JPG</option>
+          <option value="image/png">PNG</option>
+          <option value="image/webp">WebP</option>
+        </select>
+      </div>
+      <div class="divider-v"></div>
+      <div class="setting-group">
+        <label for="scaleRange">Scale</label>
+        <input type="range" id="scaleRange" min="1" max="4" step="0.5" value="2">
+        <span class="range-val" id="scaleVal">2×</span>
+      </div>
+      <div class="divider-v"></div>
+      <div class="setting-group">
+        <label for="qualityRange">Quality</label>
+        <input type="range" id="qualityRange" min="60" max="100" step="5" value="90">
+        <span class="range-val" id="qualityVal">90%</span>
+      </div>
+    </div>
+
+    <!-- Progress -->
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-label">
+        <span id="progressText">Processing…</span>
+        <span id="progressPct">0%</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progressFill"></div>
+      </div>
+    </div>
+
+    <!-- Actions row -->
+    <div class="actions-row" id="actionsRow">
+      <div class="file-info" id="fileInfo"></div>
+      <button class="btn btn-secondary" id="btnReset" type="button">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        New PDF
+      </button>
+      <button class="btn btn-primary" id="btnZip" type="button">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Download All as ZIP
+      </button>
+    </div>
+
+    <!-- Results -->
+    <div class="results-section" id="resultsSection">
+      <div class="results-header">
+        <div>
+          <h3 id="resultsTitle">Converted Pages</h3>
+          <p id="resultsSubtitle"></p>
+        </div>
+      </div>
+      <div class="results-grid" id="resultsGrid"></div>
+    </div>
+  </main>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <span class="toast-icon" id="toastIcon"></span>
+  <span id="toastMsg"></span>
+</div>
+
+<script>
+// PDF.js worker
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// State
+let pages = []; // {blob, dataUrl, pageNum, ext}
+let fileName = 'document';
+
+// DOM refs
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const progressWrap = document.getElementById('progressWrap');
+const progressFill = document.getElementById('progressFill');
+const progressText = document.getElementById('progressText');
+const progressPct = document.getElementById('progressPct');
+const actionsRow = document.getElementById('actionsRow');
+const fileInfo = document.getElementById('fileInfo');
+const resultsSection = document.getElementById('resultsSection');
+const resultsGrid = document.getElementById('resultsGrid');
+const resultsTitle = document.getElementById('resultsTitle');
+const resultsSubtitle = document.getElementById('resultsSubtitle');
+const qualitySel = document.getElementById('qualitySel');
+const scaleRange = document.getElementById('scaleRange');
+const qualityRange = document.getElementById('qualityRange');
+const scaleVal = document.getElementById('scaleVal');
+const qualityVal = document.getElementById('qualityVal');
+
+// Theme toggle
+(function(){
+  const t = document.querySelector('[data-theme-toggle]');
+  const r = document.documentElement;
+  let d = matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light';
+  r.setAttribute('data-theme', d);
+  const sunIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>';
+  const moonIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+  function setTheme(theme) {
+    d = theme;
+    r.setAttribute('data-theme', d);
+    t.innerHTML = d === 'dark' ? sunIcon : moonIcon;
+    t.setAttribute('aria-label', 'Switch to ' + (d === 'dark' ? 'light' : 'dark') + ' mode');
+  }
+  setTheme(d);
+  t && t.addEventListener('click', () => setTheme(d === 'dark' ? 'light' : 'dark'));
+})();
+
+// Range labels
+scaleRange.addEventListener('input', () => scaleVal.textContent = scaleRange.value + '×');
+qualityRange.addEventListener('input', () => qualityVal.textContent = qualityRange.value + '%');
+
+// Drag and drop
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type === 'application/pdf') handleFile(file);
+  else showToast('Please drop a valid PDF file.', 'error');
+});
+
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+document.getElementById('btnReset').addEventListener('click', resetAll);
+document.getElementById('btnZip').addEventListener('click', downloadZip);
+
+async function handleFile(file) {
+  fileName = file.name.replace(/\.pdf$/i, '');
+  pages = [];
+  resultsGrid.innerHTML = '';
+  resultsSection.classList.remove('visible');
+  actionsRow.classList.remove('visible');
+
+  progressWrap.classList.add('visible');
+  setProgress(0, 'Loading PDF…');
+
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    const total = pdf.numPages;
+    const ext = qualitySel.value;
+    const scale = parseFloat(scaleRange.value);
+    const quality = parseInt(qualityRange.value) / 100;
+    const extName = ext === 'image/jpeg' ? 'jpg' : ext === 'image/png' ? 'png' : 'webp';
+
+    resultsSection.classList.add('visible');
+    resultsTitle.textContent = 'Converted Pages';
+    resultsSubtitle.textContent = `Converting ${total} page${total > 1 ? 's' : ''}…`;
+
+    // Pre-create skeleton cards
+    for (let i = 1; i <= total; i++) {
+      const card = createSkeletonCard(i);
+      resultsGrid.appendChild(card);
+    }
+
+    for (let i = 1; i <= total; i++) {
+      setProgress(Math.round((i - 1) / total * 100), `Rendering page ${i} of ${total}…`);
+      const page = await pdf.getPage(i);
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      const ctx = canvas.getContext('2d');
+      await page.render({ canvasContext: ctx, viewport }).promise;
+
+      const dataUrl = canvas.toDataURL(ext, quality);
+      const blob = await (await fetch(dataUrl)).blob();
+      const pageData = { blob, dataUrl, pageNum: i, ext: extName };
+      pages.push(pageData);
+
+      // Replace skeleton card
+      const card = resultsGrid.children[i - 1];
+      fillCard(card, pageData, i, fileName, extName);
+      setProgress(Math.round(i / total * 100), `Rendered page ${i} of ${total}`);
+    }
+
+    setProgress(100, 'Done!');
+    fileInfo.innerHTML = `<strong>${file.name}</strong> &mdash; ${total} page${total > 1 ? 's' : ''}, ${formatBytes(file.size)}`;
+    actionsRow.classList.add('visible');
+    resultsSubtitle.textContent = `${total} page${total > 1 ? 's' : ''} converted`;
+    showToast(`${total} page${total > 1 ? 's' : ''} converted successfully!`, 'success');
+
+    setTimeout(() => progressWrap.classList.remove('visible'), 1200);
+  } catch (err) {
+    showToast('Failed to process PDF. Please try another file.', 'error');
+    progressWrap.classList.remove('visible');
+    console.error(err);
+  }
+}
+
+function createSkeletonCard(i) {
+  const card = document.createElement('div');
+  card.className = 'page-card';
+  card.style.animationDelay = Math.min(i * 0.05, 0.4) + 's';
+  card.innerHTML = `
+    <div class="page-card-img"><div class="skeleton"></div></div>
+    <div class="page-card-footer">
+      <span class="page-num">Page ${i}</span>
+      <span class="btn-dl" style="opacity:0.3">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Save
+      </span>
+    </div>`;
+  return card;
+}
+
+function fillCard(card, { dataUrl, blob }, i, name, ext) {
+  card.innerHTML = `
+    <div class="page-card-img">
+      <img src="${dataUrl}" alt="Page ${i}" loading="lazy" width="200" height="267">
+    </div>
+    <div class="page-card-footer">
+      <span class="page-num">Page ${i}</span>
+      <button class="btn-dl" type="button" aria-label="Download page ${i}">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Save
+      </button>
+    </div>`;
+  card.querySelector('.btn-dl').addEventListener('click', () => {
+    downloadBlob(blob, `${name}_page${String(i).padStart(2,'0')}.${ext}`);
+    showToast(`Page ${i} downloaded!`, 'success');
+  });
+}
+
+function setProgress(pct, text) {
+  progressFill.style.width = pct + '%';
+  progressText.textContent = text;
+  progressPct.textContent = pct + '%';
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+async function downloadZip() {
+  if (!pages.length) return;
+  const btnZip = document.getElementById('btnZip');
+  btnZip.disabled = true;
+  btnZip.textContent = 'Zipping…';
+  try {
+    const zip = new JSZip();
+    pages.forEach(({ blob, pageNum, ext }) => {
+      zip.file(`${fileName}_page${String(pageNum).padStart(2,'0')}.${ext}`, blob);
+    });
+    const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+    downloadBlob(zipBlob, `${fileName}_pages.zip`);
+    showToast('ZIP downloaded!', 'success');
+  } catch(e) {
+    showToast('Failed to create ZIP.', 'error');
+  } finally {
+    btnZip.disabled = false;
+    btnZip.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Download All as ZIP';
+  }
+}
+
+function resetAll() {
+  pages = [];
+  resultsGrid.innerHTML = '';
+  resultsSection.classList.remove('visible');
+  actionsRow.classList.remove('visible');
+  progressWrap.classList.remove('visible');
+  fileInput.value = '';
+}
+
+function formatBytes(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1024*1024) return (b/1024).toFixed(1) + ' KB';
+  return (b/1024/1024).toFixed(1) + ' MB';
+}
+
+let toastTimer;
+function showToast(msg, type = 'success') {
+  const toast = document.getElementById('toast');
+  const toastIcon = document.getElementById('toastIcon');
+  const toastMsg = document.getElementById('toastMsg');
+  toastMsg.textContent = msg;
+  toastIcon.innerHTML = type === 'success'
+    ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#437a22" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
+    : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a12c7b" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
